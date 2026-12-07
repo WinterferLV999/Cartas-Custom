@@ -8,26 +8,22 @@ function s.initial_effect(c)
 	e1:SetTarget(s.targett)
 	e1:SetOperation(s.activatee)
 	c:RegisterEffect(e1)
-	--Activate
+
+	-- Banish from GY; shuffle up to 5 "Cubic" cards from GY into Deck, then draw 2
 	local e2=Effect.CreateEffect(c)
-	e2:SetType(EFFECT_TYPE_QUICK_O)
-	e2:SetCode(EVENT_FREE_CHAIN)
+	e2:SetDescription(aux.Stringid(id,1))
+	e2:SetCategory(CATEGORY_TODECK+CATEGORY_DRAW)
+	e2:SetType(EFFECT_TYPE_IGNITION)
 	e2:SetRange(LOCATION_GRAVE)
-	e2:SetProperty(EFFECT_FLAG_CARD_TARGET)
-	e2:SetCost(Cost.SelfBanish)
-	e2:SetCondition(s.condition)
-	e2:SetTarget(s.target)
-	e2:SetOperation(s.activate)
+	e2:SetCountLimit(1,{id,1})
+	e2:SetCost(aux.bfgcost)
+	e2:SetTarget(s.tdtg)
+	e2:SetOperation(s.tdop)
 	c:RegisterEffect(e2)
-	aux.GlobalCheck(s,function()
-		local ge1=Effect.CreateEffect(c)
-		ge1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
-		ge1:SetCode(EVENT_DESTROYED)
-		ge1:SetProperty(EFFECT_FLAG_DAMAGE_STEP)
-		ge1:SetOperation(s.checkop)
-		Duel.RegisterEffect(ge1,0)
-	end)
 end
+s.listed_series={0xe3}
+s.listed_names={15610297}
+
 --local no.1
 function s.ccfilter(c,e,tp)
 	return c:IsFaceup() and c:IsCode(15610297)
@@ -36,7 +32,7 @@ end
 function s.targett(e,tp,eg,ep,ev,re,r,rp,chk)
 	if chk==0 then return Duel.GetLocationCount(tp,LOCATION_MZONE)>0
 		and Duel.IsExistingMatchingCard(s.ccfilter,tp,LOCATION_MZONE,0,1,nil,e,tp) end
-	Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,0,0,0)
+	Duel.SetOperationInfo(0,CATEGORY_SPECIAL_SUMMON,nil,1,tp,0)
 end
 function s.activatee(e,tp,eg,ep,ev,re,r,rp)
 	local ft=Duel.GetLocationCount(tp,LOCATION_MZONE)
@@ -56,45 +52,42 @@ function s.activatee(e,tp,eg,ep,ev,re,r,rp)
 	for i=1,ct do
 		g:AddCard(Duel.CreateToken(tp,tc:GetOriginalCode()))
 	end
-	Duel.SpecialSummon(g,0,tp,tp,false,false,tc:GetPosition())
-end
---local no.2
-function s.cfilter(c,p)
-	return c:IsPreviousLocation(LOCATION_MZONE) and c:IsPreviousPosition(POS_ATTACK) and c:IsPreviousControler(p)
-end
-function s.checkop(e,tp,eg,ep,ev,re,r,rp)
-	for p=0,1 do
-		local tg=eg:Filter(s.cfilter,nil,p)
-		for tc in aux.Next(tg) do
-			Duel.RegisterFlagEffect(1-p,id,RESET_PHASE|PHASE_END,0,1)
+	if Duel.SpecialSummon(g,0,tp,tp,false,false,tc:GetPosition())>0 then
+		local c=e:GetHandler()
+		local og=Duel.GetOperatedGroup()
+		for token in aux.Next(og) do
+			local e1=Effect.CreateEffect(c)
+			e1:SetDescription(3206)
+			e1:SetType(EFFECT_TYPE_SINGLE)
+			e1:SetProperty(EFFECT_FLAG_CLIENT_HINT)
+			e1:SetCode(EFFECT_CANNOT_ATTACK)
+			e1:SetReset(RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_END)
+			token:RegisterEffect(e1)
 		end
 	end
 end
-function s.condition(e,tp,eg,ep,ev,re,r,rp)
-	return Duel.GetFlagEffect(tp,id)>0 and Duel.IsTurnPlayer(tp) and (Duel.IsAbleToEnterBP()
-		or (Duel.GetCurrentPhase()>=PHASE_BATTLE_START and Duel.GetCurrentPhase()<=PHASE_BATTLE))
-end
 
--- CORRECCIÓN XYZ: Ahora el filtro recibe 'tp' para evitar de forma segura que sea nulo (nil)
-function s.filter(c,tp)
-	return c:IsFaceup() and (c:GetEffectCount(EFFECT_EXTRA_ATTACK)==0
-		or c:GetEffectCount(EFFECT_EXTRA_ATTACK)<Duel.GetFlagEffect(tp,id))
+-- Efecto 2: Barajar hasta 5 cartas "Cubic" del GY al Deck y robar 2
+function s.tdfilter(c)
+	return c:IsSetCard(0xe3) and c:IsAbleToDeck()
 end
-
-function s.target(e,tp,eg,ep,ev,re,r,rp,chk,chkc)
-	if chkc then return chkc:IsLocation(LOCATION_MZONE) and chkc:IsControler(tp) and s.filter(chkc,tp) end
-	if chk==0 then return Duel.IsExistingTarget(s.filter,tp,LOCATION_MZONE,0,1,nil,tp) end
-	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_FACEUP)
-	Duel.SelectTarget(tp,s.filter,tp,LOCATION_MZONE,0,1,1,nil,tp)
+function s.tdtg(e,tp,eg,ep,ev,re,r,rp,chk)
+	if chk==0 then return Duel.IsExistingMatchingCard(s.tdfilter,tp,LOCATION_GRAVE,0,1,e:GetHandler())
+		and Duel.IsPlayerCanDraw(tp,2) end
+	Duel.SetOperationInfo(0,CATEGORY_TODECK,nil,1,tp,LOCATION_GRAVE)
+	Duel.SetOperationInfo(0,CATEGORY_DRAW,nil,0,tp,2)
 end
-function s.activate(e,tp,eg,ep,ev,re,r,rp)
-	local tc=Duel.GetFirstTarget()
-	if tc and tc:IsRelateToEffect(e) then
-		local e1=Effect.CreateEffect(e:GetHandler())
-		e1:SetType(EFFECT_TYPE_SINGLE)
-		e1:SetCode(EFFECT_EXTRA_ATTACK)
-		e1:SetReset(RESET_EVENT+RESETS_STANDARD+RESET_PHASE+PHASE_END)
-		e1:SetValue(Duel.GetFlagEffect(tp,id))
-		tc:RegisterEffect(e1)
+function s.tdop(e,tp,eg,ep,ev,re,r,rp)
+	local c=e:GetHandler()
+	local ex=c:IsLocation(LOCATION_REMOVED) and c or nil
+	Duel.Hint(HINT_SELECTMSG,tp,HINTMSG_TODECK)
+	local g=Duel.SelectMatchingCard(tp,s.tdfilter,tp,LOCATION_GRAVE,0,1,5,ex)
+	if #g>0 and Duel.SendtoDeck(g,nil,SEQ_DECKSHUFFLE,REASON_EFFECT)>0 then
+		local og=Duel.GetOperatedGroup():Filter(Card.IsLocation,nil,LOCATION_DECK+LOCATION_EXTRA)
+		if #og>0 then
+			Duel.ShuffleDeck(tp)
+			Duel.BreakEffect()
+			Duel.Draw(tp,2,REASON_EFFECT)
+		end
 	end
 end
