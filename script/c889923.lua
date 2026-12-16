@@ -3,7 +3,7 @@ function s.initial_effect(c)
 	c:EnableReviveLimit()
 	--Synchro Summon Procedure
 	--Synchro.AddProcedure(c,nil,2,2,Synchro.NonTuner(Card.IsType,TYPE_SYNCHRO),1,99)
-	Synchro.AddProcedure(c,Synchro.Tuner(Card.IsAttribute,ATTRIBUTE_DARK),2,2,Synchro.NonTuner(Card.IsType,TYPE_SYNCHRO),1,99)
+	Synchro.AddProcedure(c,s.tunerfilter,2,2,Synchro.NonTuner(Card.IsType,TYPE_SYNCHRO),1,99)
 	--Must first be synchro summoned
 	local e0=Effect.CreateEffect(c)
 	e0:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_SINGLE_RANGE)
@@ -61,6 +61,9 @@ function s.initial_effect(c)
 	e5:SetTarget(s.negtg)
 	e5:SetOperation(s.negop)
 	c:RegisterEffect(e5)
+end
+function s.tunerfilter(c)
+	return c:IsType(TYPE_TUNER) and c:IsAttribute(ATTRIBUTE_DARK)
 end
 function s.splimit(e,se,sp,st)
 	return not e:GetHandler():IsLocation(LOCATION_EXTRA) or ((st&SUMMON_TYPE_SYNCHRO)==SUMMON_TYPE_SYNCHRO and not se)
