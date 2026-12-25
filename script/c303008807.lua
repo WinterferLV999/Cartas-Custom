@@ -4,7 +4,7 @@ function s.initial_effect(c)
 	local e1=Effect.CreateEffect(c)
 	e1:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_SET_AVAILABLE)
 	e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
-	e1:SetCode(EVENT_STARTUP) -- Se ejecuta antes de repartir la mano inicial en EDOPro
+	e1:SetCode(EVENT_STARTUP)
 	e1:SetRange(LOCATION_DECK+LOCATION_HAND)
 	e1:SetCountLimit(1,id,EFFECT_COUNT_CODE_OATH)
 	e1:SetCondition(s.autoskillcon)
@@ -48,7 +48,7 @@ function s.autoskillop(e,tp,eg,ep,ev,re,r,rp)
 		end
 	end
 	
-	-- Restricción permanente de Invocaciones Especiales desde el Cementerio
+	-- Restricción permanente: solo aplica a monstruos de TU Cementerio
 	local e1=Effect.CreateEffect(c)
 	e1:SetDescription(aux.Stringid(id,2))
 	e1:SetType(EFFECT_TYPE_FIELD)
@@ -123,6 +123,6 @@ function s.tgop(e,tp,eg,ep,ev,re,r,rp)
 end
 
 function s.splimit(e,c,sump,sumtype,sumpos,targetp,se)
-	if not c:IsLocation(LOCATION_GRAVE) then return false end
+	if not c:IsLocation(LOCATION_GRAVE) or not c:IsControler(e:GetHandlerPlayer()) then return false end
 	return not (c:IsSetCard(SET_SUN_GOD) or c:ListsCode(10000010) or c:IsCode(10000010,10000090))
 end
