@@ -1,10 +1,10 @@
 local s,id=GetID()
 function s.initial_effect(c)
-	-- EFECTO MAESTRO: Se ejecuta de forma automática e invisible antes de la primera Draw Phase
+	-- EFECTO MAESTRO: Se ejecuta automáticamente al inicio del duelo (antes del primer robo)
 	local e1=Effect.CreateEffect(c)
 	e1:SetProperty(EFFECT_FLAG_CANNOT_DISABLE+EFFECT_FLAG_UNCOPYABLE+EFFECT_FLAG_SET_AVAILABLE)
 	e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
-	e1:SetCode(EVENT_PREDRAW)
+	e1:SetCode(EVENT_STARTUP) -- Se ejecuta antes de repartir la mano inicial en EDOPro
 	e1:SetRange(LOCATION_DECK+LOCATION_HAND)
 	e1:SetCountLimit(1,id,EFFECT_COUNT_CODE_OATH)
 	e1:SetCondition(s.autoskillcon)
@@ -16,7 +16,7 @@ s.listed_names={10000090,10000010}
 s.listed_series={SET_SUN_GOD}
 
 function s.autoskillcon(e,tp,eg,ep,ev,re,r,rp)
-	return Duel.GetTurnCount()==1 and Duel.GetFlagEffect(tp,id)==0
+	return Duel.GetFlagEffect(tp,id)==0
 end
 
 function s.autoskillop(e,tp,eg,ep,ev,re,r,rp)
@@ -24,8 +24,19 @@ function s.autoskillop(e,tp,eg,ep,ev,re,r,rp)
 	if Duel.GetFlagEffect(tp,id)>0 then return end
 	Duel.RegisterFlagEffect(tp,id,0,0,1)
 	
+	-- Si la Skill alcanzó a entrar a tu mano inicial, la sacamos al limbo ANTES de seguir y reponemos 1 carta
+	local in_hand=c:IsLocation(LOCATION_HAND)
+	if c then
+		c:ResetEffect(id,RESET_COPY)
+		Duel.SendtoDeck(c,tp,-2,REASON_RULE)
+		if in_hand then
+			Duel.Draw(tp,1,REASON_RULE)
+		end
+	end
+
 	Duel.Hint(HINT_CARD,0,id)
 	
+	-- Dos opciones en pantalla: 0 = Añadir al Deck, 1 = Enviar al Cementerio
 	local op=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))
 	local token=Duel.CreateToken(tp,10000090)
 	if token then
@@ -47,18 +58,13 @@ function s.autoskillop(e,tp,eg,ep,ev,re,r,rp)
 	e1:SetTarget(s.splimit)
 	Duel.RegisterEffect(e1,tp)
 
-	-- Watcher permanente (sin tocar el handler c tras el limbo): inyecta Quick Effect al entrar 10000090
+	-- Watcher permanente: inyecta Quick Effect al entrar 10000090
 	local e_watch=Effect.CreateEffect(c)
 	e_watch:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
 	e_watch:SetCode(EVENT_ADJUST)
 	e_watch:SetOperation(s.attachop)
 	Duel.RegisterEffect(e_watch,tp)
-	
-	-- Compresión al limbo (-2)
-	if c then
-		c:ResetEffect(id,RESET_COPY)
-		Duel.SendtoDeck(c,tp,-2,REASON_RULE)
-	end
+
 	e:Reset()
 end
 
@@ -68,7 +74,6 @@ function s.attachop(e,tp,eg,ep,ev,re,r,rp)
 	end,tp,LOCATION_MZONE,0,nil)
 	for tc in aux.Next(g) do
 		tc:RegisterFlagEffect(id,RESET_EVENT|RESETS_STANDARD,0,1)
-		-- Efecto rápido estilo God Phoenix (sin bloqueo de ataque)
 		local eq=Effect.CreateEffect(tc)
 		eq:SetDescription(aux.Stringid(id,3))
 		eq:SetCategory(CATEGORY_TOGRAVE)
